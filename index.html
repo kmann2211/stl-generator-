@@ -1,0 +1,136 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>STL generator</title>
+<meta name="description" content="A parametric STL generator that runs in the browser. Pick a mode — show number plate with raised rim and characters, plate with holes or slots, shapes like flanges, gussets and weld tabs, raised or engraved text, or an extruded SVG logo — set the sizes in millimetres, spin the 3D preview and save a print-ready STL file. Looks like an engineering datasheet with a cobalt title strip.">
+<meta name="theme-color" content="#1240e0">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="default">
+<meta name="apple-mobile-web-app-title" content="STL Gen">
+<link rel="manifest" href="manifest.webmanifest">
+<link rel="apple-touch-icon" href="icon-180.png">
+<link rel="icon" href="icon-192.png">
+<script>window.STL_PWA=true;window.STL_FONT_DIR='';</script>
+<style>
+@font-face{font-family:Inter;font-weight:400;font-display:swap;src:url(inter-latin-400-normal.woff2) format("woff2")}
+@font-face{font-family:Inter;font-weight:500;font-display:swap;src:url(inter-latin-500-normal.woff2) format("woff2")}
+@font-face{font-family:Inter;font-weight:600;font-display:swap;src:url(inter-latin-600-normal.woff2) format("woff2")}
+@font-face{font-family:"Space Grotesk";font-weight:600;font-display:swap;src:url(space-grotesk-latin-600-normal.woff2) format("woff2")}
+:root{color-scheme:light dark;--bg:light-dark(#fff,#0a0d18);--ink:light-dark(#0b1020,#e8ecff);--mute:light-dark(#55608a,#98a3cc);--zone:light-dark(#eef2ff,#121831);--line:light-dark(#d3dbf7,#253056);--co:#1240e0;--co2:light-dark(#1240e0,#7d98ff);--card:light-dark(#fff,#0f1428)}
+:root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.5 Inter,system-ui,sans-serif;overflow-x:clip}
+h1,.dims{font-family:"Space Grotesk",Inter,sans-serif;font-weight:600}
+button,input,select,textarea{font:inherit;color:inherit}
+:focus-visible{outline:2px solid var(--co2);outline-offset:2px}
+@media (prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important}}
+</style>
+</head>
+<body>
+<style>
+header{background:var(--co);color:#fff;padding:12px 16px;display:flex;align-items:baseline;gap:12px;flex-wrap:wrap}
+header h1{margin:0;font-size:22px;line-height:1.05}
+header p{margin:0;font-size:14px;opacity:.85}
+main{max-width:1240px;margin:0 auto;display:grid;gap:0}
+@media(min-width:900px){main{grid-template-columns:minmax(0,1.25fr) minmax(0,1fr);gap:24px;padding:16px}.stage{position:sticky;top:16px;align-self:start}}
+.stage{background:var(--zone);border-bottom:1px solid var(--line);position:relative}
+@media(min-width:900px){.stage{border:1px solid var(--line);border-radius:10px;overflow:hidden}}
+#view{display:block;width:100%;height:46vh;min-height:280px;touch-action:none}
+@media(min-width:900px){#view{height:min(72vh,640px)}}
+.readout{display:flex;justify-content:space-between;align-items:end;gap:8px;flex-wrap:wrap;padding:10px 14px;border-top:1px solid var(--line);background:var(--card)}
+.dims{font-size:22px;line-height:1.1;color:var(--co2)}
+#meta{font-size:13px;color:var(--mute)}
+#fit{position:absolute;top:10px;right:10px;min-height:40px;padding:0 14px;border-radius:8px;border:1px solid var(--line);background:var(--card);cursor:pointer;font-size:14px}
+.cols{display:flex;flex-wrap:wrap;gap:8px 16px;align-items:center;padding:10px 14px;border-top:1px solid var(--line);background:var(--card);font-size:14px}
+.cols label{display:flex;align-items:center;gap:8px;min-height:44px;cursor:pointer}
+.cols .row{flex-basis:100%;display:grid;gap:6px}
+.sws{display:flex;flex-wrap:wrap;gap:6px}
+.sw{width:36px;height:36px;border-radius:50%;border:1px solid rgba(0,0,0,.25);background:var(--c);cursor:pointer;padding:0;position:relative;flex:none}
+.sw[aria-pressed=true]{box-shadow:0 0 0 2px var(--card),0 0 0 4px var(--co2)}
+.sw.cust input{position:absolute;inset:0;opacity:0;width:100%;height:100%;cursor:pointer}
+.cols input[type=checkbox]{width:22px;height:22px;accent-color:var(--co2)}
+.cols p{flex-basis:100%;margin:0;color:var(--mute);font-size:13px}
+.cols[hidden]{display:none}
+#msg{position:absolute;left:10px;right:70px;top:10px;margin:0;padding:8px 12px;border-radius:8px;background:#ffe9e6;color:#8a1405;font-size:14px}
+</style>
+<style>#hint{background:#fff6d6;color:#4a3b00;font-size:14px;padding:10px 16px;display:flex;gap:10px;align-items:center}#hint[hidden]{display:none}#hint button{margin-left:auto;min-height:40px;border:0;background:none;font:inherit;font-weight:600;color:inherit;cursor:pointer}</style>
+<div id="hint" hidden><span>To install: tap <b>Share</b> then <b>Add to Home Screen</b>.</span><button type="button" id="hintx">Got it</button></div>
+<header><h1>STL generator</h1><p>Rego plates, plates, shapes, text and logos, sized in mm</p></header>
+<main>
+<section class="stage" aria-label="3D preview">
+  <canvas id="view"></canvas>
+  <button id="fit" type="button">Re-centre</button>
+  <p id="msg" role="status" hidden></p>
+  <div class="readout"><div><div class="dims" id="dims">Loading…</div><div id="meta">Drag to spin, pinch to zoom</div></div></div>
+  <div id="colours" class="cols" hidden>
+    <div class="row"><span>Plate: <b id="nma"></b></span><div class="sws" id="swa"></div></div>
+    <div class="row"><span>Raised: <b id="nmb"></b></span><div class="sws" id="swb"></div></div>
+    <label class="two"><input type="checkbox" id="two"> Two-colour files</label>
+    <p id="swap"></p>
+  </div>
+</section>
+
+<section class="panel" aria-label="Settings">
+<style>
+.panel{padding:14px 16px 120px}
+@media(min-width:900px){.panel{padding:0 0 120px}}
+#tabs{display:grid;grid-template-columns:repeat(5,minmax(0,1fr));background:var(--zone);border:1px solid var(--line);border-radius:10px;padding:4px;gap:4px}
+#tabs button{min-height:44px;border:0;border-radius:7px;background:none;cursor:pointer;font-weight:600;font-size:14px;padding:0 2px}
+#tabs button[aria-selected=true]{background:var(--co);color:#fff}
+#presets{display:flex;flex-wrap:wrap;gap:8px;margin:14px 0 6px}
+.chip{min-height:40px;padding:0 14px;border-radius:20px;border:1px solid var(--line);background:var(--card);cursor:pointer;font-size:14px}
+.chip:active{background:var(--zone)}
+.lab{font-size:13px;color:var(--mute);margin:14px 0 0}
+#fields{display:grid;grid-template-columns:repeat(auto-fill,minmax(150px,1fr));gap:10px 14px;margin-top:10px}
+.f{display:grid;gap:4px;align-content:start;padding:10px 12px;background:var(--zone);border-radius:8px}
+.f[hidden]{display:none}
+.f.wide{grid-column:1/-1}
+.f label{font-size:14px;font-weight:500}
+.f small{font-size:13px;color:var(--mute)}
+.nb{display:flex;align-items:center;gap:6px}
+.nb input{width:100%;min-height:44px;padding:0 10px;border:1px solid var(--line);border-radius:7px;background:var(--card);font-size:16px}
+.nb span{font-size:13px;color:var(--mute);flex:none}
+input[type=range]{width:100%;accent-color:var(--co2);min-height:28px}
+select,textarea{width:100%;min-height:44px;padding:8px 10px;border:1px solid var(--line);border-radius:7px;background:var(--card);font-size:16px}
+textarea{resize:vertical}
+input[type=file]{font-size:14px;min-height:44px}
+.ck{align-content:center}
+.ck label{display:flex;align-items:center;gap:10px;min-height:44px;cursor:pointer}
+.ck input{width:22px;height:22px;accent-color:var(--co2)}
+.tips{margin-top:18px;font-size:14px;color:var(--mute)}
+.tips b{color:var(--ink)}
+</style>
+  <div id="tabs" role="tablist"></div>
+  <p class="lab">Quick starts</p>
+  <div id="presets"></div>
+  <div id="fields"></div>
+  <p class="tips"><b>Print tips:</b> for colour on a multi-colour printer, tick Two-colour files, save both, then load them together in your slicer as one object with two parts (they line up) and give each a filament. Add 0.3–0.5 mm to hole sizes for a bolt clearance on most FDM printers. Engraved depth is capped so at least 0.4 mm of plate stays under the text.</p>
+</section>
+</main>
+
+<style>
+.bar{position:fixed;left:0;right:0;bottom:0;background:var(--card);border-top:1px solid var(--line);padding:10px 16px calc(10px + env(safe-area-inset-bottom));z-index:5}
+.bar div{max-width:1240px;margin:0 auto;display:flex;gap:10px;align-items:center}
+.bar input{flex:1;min-height:46px;padding:0 12px;border:1px solid var(--line);border-radius:8px;background:var(--zone);font-size:16px}
+#save{flex:none;min-height:46px;padding:0 20px;border:0;border-radius:8px;background:var(--co);color:#fff;font-weight:600;cursor:pointer;font-size:16px}
+#savenote{max-width:1240px;margin:4px auto 0;font-size:13px;color:var(--mute);min-height:1em}
+</style>
+<div class="bar">
+  <div><label for="fname" style="position:absolute;left:-9999px">File name</label><input id="fname" autocomplete="off" spellcheck="false"><button id="save" type="button">Save STL</button></div>
+  <p id="savenote" role="status"></p>
+</div>
+<script src="app.js"></script>
+<script>
+{
+  const standalone = matchMedia('(display-mode: standalone)').matches || navigator.standalone;
+  let seen = false; try { seen = localStorage.getItem('stlgen.hint') === '1'; } catch (e) {}
+  if (!standalone && !seen && /iPhone|iPad|iPod/.test(navigator.userAgent)) document.getElementById('hint').hidden = false;
+  document.getElementById('hintx').addEventListener('click', () => { document.getElementById('hint').hidden = true; try { localStorage.setItem('stlgen.hint', '1'); } catch (e) {} });
+  if ('serviceWorker' in navigator) navigator.serviceWorker.register('sw.js').catch(() => {});
+}
+</script>
+</body>
+</html>
